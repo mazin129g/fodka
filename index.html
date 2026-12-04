@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام تسجيل الحضور الذكي</title>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 20px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; text-align: center; }
+    .subtitle { text-align: center; color: #64748b; margin-bottom: 20px; font-size: 14px; }
+    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+    .tab-btn {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 15px;
+    }
+    .tab-btn.active {
+      background: #1d4ed8;
+      color: #fff;
+      border-color: #1d4ed8;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .field { margin-bottom: 14px; }
+    label { display: block; margin-bottom: 6px; font-weight: bold; font-size: 14px; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 180px; }
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #1d4ed8;
+      color: #fff;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn:hover { background: #1e40af; }
+    .btn-secondary { background: #475569; }
+    .btn-secondary:hover { background: #334155; }
+    .btn-success { background: #15803d; }
+    .btn-success:hover { background: #166534; }
+    .msg {
+      margin-top: 14px;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      display: none;
+      white-space: pre-line;
+    }
+    .msg.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .msg.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 16px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: right; }
+    th { background: #e2e8f0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>نظام تسجيل الحضور</h1>
+    <div class="subtitle">واجهة الطلاب والمحاضرين</div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabStudentBtn" onclick="switchTab('student')">تسجيل حضور طالب</button>
+      <button type="button" class="tab-btn" id="tabLecturerBtn" onclick="switchTab('lecturer')">لوحة المحاضر</button>
+    </div>
+
+    <!-- قسم الطالب -->
+    <div class="panel active" id="studentPanel">
+      <div class="field">
+        <label for="studentIdInput">الرقم الجامعي للطالب</label>
+        <input type="password" id="studentIdInput" placeholder="أدخل رقمك الجامعي (مثال: 1001)" autocomplete="off" />
+      </div>
+
+      <div class="row">
+        <button type="button" class="btn btn-secondary" onclick="changeSavedStudentId()">تغيير الرقم المحفوظ</button>
+        <button type="button" class="btn btn-secondary" onclick="clearSavedStudentId()">مسح الرقم المحفوظ</button>
+      </div>
+
+      <div class="field" style="margin-top: 14px;">
+        <label for="sessionCodeInput">رمز الجلسة (Short Code)</label>
+        <input type="text" id="sessionCodeInput" placeholder="أدخل رمز الجلسة من المحاضر" style="text-transform: uppercase;" />
+      </div>
+
+      <div class="row">
+        <button type="button" class="btn btn-secondary" onclick="verifySessionOnly()">التحقق من الجلسة</button>
+        <button type="button" class="btn btn-success" onclick="submitAttendance()">تسجيل الحضور</button>
+      </div>
+
+      <div id="studentMsg" class="msg"></div>
+    </div>
+
+    <!-- قسم المحاضر -->
+    <div class="panel" id="lecturerPanel">
+      <div id="lecturerLoginBox">
+        <div class="field">
+          <label for="lecturerCodeInput">كود المحاضر</label>
+          <input type="password" id="lecturerCodeInput" placeholder="أدخل كود المحاضر (مثال: AZ2026)" />
+        </div>
+        <button type="button" class="btn" onclick="loginLecturer()">دخول المحاضر</button>
+      </div>
+
+      <div id="lecturerDashboard" class="hidden">
+        <div class="box">
+          <div><strong>المحاضر:</strong> <span id="lecNameDisplay"></span> (<span id="lecIdDisplay"></span>)</div>
+          <button type="button" class="btn btn-secondary" style="margin-top: 10px;" onclick="logoutLecturer()">تسجيل خروج</button>
+        </div>
+
+        <div class="box">
+          <h3 style="margin-top: 0;">إنشاء جلسة جديدة</h3>
+          <div class="field">
+            <label for="courseNameInput">اسم المقرر</label>
+            <input type="text" id="courseNameInput" placeholder="مثال: قواعد البيانات" />
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="courseCodeInput">رمز المقرر (اختياري)</label>
+              <input type="text" id="courseCodeInput" placeholder="مثال: IT201" />
+            </div>
+            <div class="field">
+              <label for="durationInput">مدة الجلسة بالدقائق</label>
+              <input type="number" id="durationInput" value="120" min="5" />
+            </div>
+          </div>
+          <button type="button" class="btn btn-success" onclick="createNewSession()">إنشاء الجلسة</button>
+          <div id="createdSessionBox" class="msg"></div>
+        </div>
+
+        <div class="box">
+          <h3 style="margin-top: 0;">عرض سجل حضور جلسة</h3>
+          <div class="field">
+            <label for="reportCodeInput">رمز الجلسة</label>
+            <input type="text" id="reportCodeInput" placeholder="أدخل رمز الجلسة لعرض الحضور" style="text-transform: uppercase;" />
+          </div>
+          <button type="button" class="btn" onclick="loadAttendanceReport()">جلب كشف الحضور</button>
+          <div id="reportStatus" class="msg"></div>
+          <div id="reportTableWrap"></div>
+        </div>
+      </div>
+
+      <div id="lecturerMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbzxtwWcW_nQs2Vu1UrMqwvu6aUgGGKCH_mMrqSntsJ5nHjruU446Dnky73g4Ck_tQVwEA/exec";
+    const SAVED_STUDENT_KEY = "attendance_saved_student_id";
+    let currentLecturer = null;
+
+    window.addEventListener("DOMContentLoaded", function () {
+      const savedId = localStorage.getItem(SAVED_STUDENT_KEY);
+      if (savedId) {
+        document.getElementById("studentIdInput").value = savedId;
+        showMsg("studentMsg", "ok", "تم استرجاع الرقم الجامعي المحفوظ تلقائياً.");
+      }
+    });
+
+    function switchTab(tab) {
+      const isStudent = tab === "student";
+      document.getElementById("tabStudentBtn").classList.toggle("active", isStudent);
+      document.getElementById("tabLecturerBtn").classList.toggle("active", !isStudent);
+      document.getElementById("studentPanel").classList.toggle("active", isStudent);
+      document.getElementById("lecturerPanel").classList.toggle("active", !isStudent);
+    }
+
+    function showMsg(elId, type, text) {
+      const el = document.getElementById(elId);
+      el.className = "msg " + type;
+      el.textContent = text;
+    }
+
+    function changeSavedStudentId() {
+      const input = document.getElementById("studentIdInput");
+      input.focus();
+      input.select();
+      showMsg("studentMsg", "ok", "اكتب الرقم الجامعي الجديد ثم اضغط تسجيل الحضور ليتم حفظه تلقائياً.");
+    }
+
+    function clearSavedStudentId() {
+      localStorage.removeItem(SAVED_STUDENT_KEY);
+      document.getElementById("studentIdInput").value = "";
+      showMsg("studentMsg", "ok", "تم مسح الرقم الجامعي المحفوظ من هذا الجهاز.");
+    }
+
+    async function callApi(action, payload) {
+      if (!API_URL || API_URL === "PUT_YOUR_WEB_APP_URL_HERE") {
+        throw new Error("يرجى وضع رابط Web App URL الصحيح داخل API_URL أولاً.");
+      }
+
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+      });
+
+      const data = await res.json();
+      return data;
+    }
+
+    async function verifySessionOnly() {
+      const code = document.getElementById("sessionCodeInput").value.trim().toUpperCase();
+      if (!code) {
+        return showMsg("studentMsg", "err", "يرجى إدخال رمز الجلسة أولاً.");
+      }
+
+      try {
+        showMsg("studentMsg", "ok", "جاري التحقق من الجلسة...");
+        const data = await callApi("verifySession", { shortCode: code });
+        if (!data.success) {
+          return showMsg("studentMsg", "err", data.error || "تعذر التحقق من الجلسة.");
+        }
+        const s = data.session || {};
+        showMsg(
+          "studentMsg",
+          "ok",
+          "الجلسة فعالة:\nالمقرر: " + (s.courseName || s.courseCode || "-") +
+          "\nالمحاضر: " + (s.lecturer || "-")
+        );
+      } catch (err) {
+        showMsg("studentMsg", "err", "خطأ في الاتصال: " + err.message);
+      }
+    }
+
+    async function submitAttendance() {
+      const studentId = document.getElementById("studentIdInput").value.trim();
+      const shortCode = document.getElementById("sessionCodeInput").value.trim().toUpperCase();
+
+      if (!studentId) {
+        return showMsg("studentMsg", "err", "يرجى إدخال الرقم الجامعي.");
+      }
+      if (!shortCode) {
+        return showMsg("studentMsg", "err", "يرجى إدخال رمز الجلسة.");
+      }
+
+      try {
+        showMsg("studentMsg", "ok", "جاري تسجيل الحضور...");
+        const data = await callApi("markAttendance", {
+          studentId: studentId,
+          shortCode: shortCode
+        });
+
+        if (!data.success) {
+          return showMsg("studentMsg", "err", data.error || "فشل تسجيل الحضور.");
+        }
+
+        localStorage.setItem(SAVED_STUDENT_KEY, studentId);
+
+        const stName = (data.student && data.student.studentName) ? data.student.studentName : "";
+        const course = (data.session && data.session.courseName) ? data.session.courseName : "";
+        showMsg(
+          "studentMsg",
+          "ok",
+          "تم تسجيل حضورك بنجاح!\nالطالب: " + stName + " (" + studentId + ")\nالمقرر: " + course
+        );
+      } catch (err) {
+        showMsg("studentMsg", "err", "خطأ في الاتصال: " + err.message);
+      }
+    }
+
+    async function loginLecturer() {
+      const code = document.getElementById("lecturerCodeInput").value.trim().toUpperCase();
+      if (!code) {
+        return showMsg("lecturerMsg", "err", "يرجى إدخال كود المحاضر.");
+      }
+
+      try {
+        showMsg("lecturerMsg", "ok", "جاري التحقق من كود المحاضر...");
+        const data = await callApi("loginLecturer", { code: code });
+        if (!data.success || !data.lecturer) {
+          return showMsg("lecturerMsg", "err", data.error || "كود المحاضر غير صحيح.");
+        }
+
+        currentLecturer = data.lecturer;
+        document.getElementById("lecNameDisplay").textContent = currentLecturer.name;
+        document.getElementById("lecIdDisplay").textContent = currentLecturer.id;
+        document.getElementById("lecturerLoginBox").classList.add("hidden");
+        document.getElementById("lecturerDashboard").classList.remove("hidden");
+        showMsg("lecturerMsg", "ok", "مرحباً بك يا " + currentLecturer.name);
+      } catch (err) {
+        showMsg("lecturerMsg", "err", "خطأ في الاتصال: " + err.message);
+      }
+    }
+
+    function logoutLecturer() {
+      currentLecturer = null;
+      document.getElementById("lecturerCodeInput").value = "";
+      document.getElementById("lecturerDashboard").classList.add("hidden");
+      document.getElementById("lecturerLoginBox").classList.remove("hidden");
+      showMsg("lecturerMsg", "ok", "تم تسجيل الخروج.");
+    }
+
+    async function createNewSession() {
+      if (!currentLecturer) {
+        return showMsg("createdSessionBox", "err", "يرجى تسجيل دخول المحاضر أولاً.");
+      }
+
+      const courseName = document.getElementById("courseNameInput").value.trim();
+      const courseCode = document.getElementById("courseCodeInput").value.trim();
+      const durationMinutes = Number(document.getElementById("durationInput").value) || 120;
+
+      if (!courseName && !courseCode) {
+        return showMsg("createdSessionBox", "err", "يرجى إدخال اسم المقرر أو رمزه.");
+      }
+
+      try {
+        showMsg("createdSessionBox", "ok", "جاري إنشاء الجلسة...");
+        const data = await callApi("createSession", {
+          courseName: courseName,
+          courseCode: courseCode,
+          lecturerName: currentLecturer.name,
+          durationMinutes: durationMinutes
+        });
+
+        if (!data.success) {
+          return showMsg("createdSessionBox", "err", data.error || "تعذر إنشاء الجلسة.");
+        }
+
+        document.getElementById("reportCodeInput").value = data.shortCode;
+        showMsg(
+          "createdSessionBox",
+          "ok",
+          "تم إنشاء الجلسة بنجاح!\nرمز الجلسة (Short Code): " + data.shortCode
+        );
+      } catch (err) {
+        showMsg("createdSessionBox", "err", "خطأ في الاتصال: " + err.message);
+      }
+    }
+
+    async function loadAttendanceReport() {
+      const code = document.getElementById("reportCodeInput").value.trim().toUpperCase();
+      if (!code) {
+        return showMsg("reportStatus", "err", "يرجى إدخال رمز الجلسة.");
+      }
+
+      try {
+        showMsg("reportStatus", "ok", "جاري جلب كشف الحضور...");
+        const data = await callApi("getAttendance", { shortCode: code });
+        if (!data.success) {
+          return showMsg("reportStatus", "err", data.error || "تعذر جلب السجل.");
+        }
+
+        const records = data.records || [];
+        showMsg("reportStatus", "ok", "عدد الحاضرين في الجلسة (" + code + "): " + records.length);
+
+        if (records.length === 0) {
+          document.getElementById("reportTableWrap").innerHTML = "";
+          return;
+        }
+
+        let html = "<table><thead><tr><th>#</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>المقرر</th><th>الوقت</th></tr></thead><tbody>";
+        records.forEach(function (r, idx) {
+          html += "<tr>" +
+            "<td>" + (idx + 1) + "</td>" +
+            "<td>" + (r.studentId || "") + "</td>" +
+            "<td>" + (r.studentName || "") + "</td>" +
+            "<td>" + (r.courseName || "") + "</td>" +
+            "<td>" + (r.timestamp || "") + "</td>" +
+            "</tr>";
+        });
+        html += "</tbody></table>";
+        document.getElementById("reportTableWrap").innerHTML = html;
+      } catch (err) {
+        showMsg("reportStatus", "err", "خطأ في الاتصال: " + err.message);
+      }
+    }
+  </script>
+</body>
+</html>
