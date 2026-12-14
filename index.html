@@ -1,404 +1,336 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>نظام تسجيل الحضور الذكي</title>
-  <style>
-    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
-    body {
-      margin: 0;
-      background: #f1f5f9;
-      color: #0f172a;
-      padding: 20px;
-    }
-    .container {
-      max-width: 720px;
-      margin: 0 auto;
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 24px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-    }
-    h1 { margin: 0 0 8px; font-size: 22px; text-align: center; }
-    .subtitle { text-align: center; color: #64748b; margin-bottom: 20px; font-size: 14px; }
-    .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
-    .tab-btn {
-      flex: 1;
-      padding: 12px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: bold;
-      font-size: 15px;
-    }
-    .tab-btn.active {
-      background: #1d4ed8;
-      color: #fff;
-      border-color: #1d4ed8;
-    }
-    .panel { display: none; }
-    .panel.active { display: block; }
-    .field { margin-bottom: 14px; }
-    label { display: block; margin-bottom: 6px; font-weight: bold; font-size: 14px; }
-    input, select {
-      width: 100%;
-      padding: 11px 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 15px;
-    }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
-    .row > * { flex: 1; min-width: 180px; }
-    .btn {
-      width: 100%;
-      padding: 12px;
-      border: none;
-      border-radius: 8px;
-      background: #1d4ed8;
-      color: #fff;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-      margin-top: 6px;
-    }
-    .btn:hover { background: #1e40af; }
-    .btn-secondary { background: #475569; }
-    .btn-secondary:hover { background: #334155; }
-    .btn-success { background: #15803d; }
-    .btn-success:hover { background: #166534; }
-    .msg {
-      margin-top: 14px;
-      padding: 12px;
-      border-radius: 8px;
-      font-size: 14px;
-      display: none;
-      white-space: pre-line;
-    }
-    .msg.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-    .msg.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-    .box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 14px;
-      margin-top: 16px;
-    }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
-    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: right; }
-    th { background: #e2e8f0; }
-    .hidden { display: none; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <h1>نظام تسجيل الحضور</h1>
-    <div class="subtitle">واجهة الطلاب والمحاضرين</div>
+const SPREADSHEET_ID = "1dcymXJHziA4wtJs_GGI5WSLAousAeWPou_63ol-gHtk";
+const QUALITY_PASSWORD = "QA2326"; // غيّر كلمة مرور مكتب الجودة هنا
 
-    <div class="tabs">
-      <button type="button" class="tab-btn active" id="tabStudentBtn" onclick="switchTab('student')">تسجيل حضور طالب</button>
-      <button type="button" class="tab-btn" id="tabLecturerBtn" onclick="switchTab('lecturer')">لوحة المحاضر</button>
-    </div>
+function doGet(e) {
+  const params = (e && e.parameter) ? e.parameter : {};
+  const action = String(params.action || "").trim();
 
-    <!-- قسم الطالب -->
-    <div class="panel active" id="studentPanel">
-      <div class="field">
-        <label for="studentIdInput">الرقم الجامعي للطالب</label>
-        <input type="password" id="studentIdInput" placeholder="أدخل رقمك الجامعي (مثال: 1001)" autocomplete="off" />
-      </div>
+  if (action === "loginLecturer") return handleLoginLecturer(params);
+  if (action === "verifySession") return handleVerifySession(params);
+  if (action === "getAttendance") return handleGetAttendance(params);
+  if (action === "createSession") return handleCreateSession(params);
+  if (action === "markAttendance") return handleMarkAttendance(params);
+  if (action === "getAllQualityData") return handleGetAllQualityData(params);
 
-      <div class="row">
-        <button type="button" class="btn btn-secondary" onclick="changeSavedStudentId()">تغيير الرقم المحفوظ</button>
-        <button type="button" class="btn btn-secondary" onclick="clearSavedStudentId()">مسح الرقم المحفوظ</button>
-      </div>
+  return jsonResponse({ status: "ok", message: "Attendance API is running" });
+}
 
-      <div class="field" style="margin-top: 14px;">
-        <label for="sessionCodeInput">رمز الجلسة (Short Code)</label>
-        <input type="text" id="sessionCodeInput" placeholder="أدخل رمز الجلسة من المحاضر" style="text-transform: uppercase;" />
-      </div>
+function doPost(e) {
+  try {
+    const rawData = e && e.postData && e.postData.contents ? e.postData.contents : "{}";
+    const body = JSON.parse(rawData);
+    const action = String(body.action || "").trim();
 
-      <div class="row">
-        <button type="button" class="btn btn-secondary" onclick="verifySessionOnly()">التحقق من الجلسة</button>
-        <button type="button" class="btn btn-success" onclick="submitAttendance()">تسجيل الحضور</button>
-      </div>
+    if (action === "loginLecturer") return handleLoginLecturer(body);
+    if (action === "createSession") return handleCreateSession(body);
+    if (action === "verifySession") return handleVerifySession(body);
+    if (action === "markAttendance") return handleMarkAttendance(body);
+    if (action === "getAttendance") return handleGetAttendance(body);
+    if (action === "getAllQualityData") return handleGetAllQualityData(body);
 
-      <div id="studentMsg" class="msg"></div>
-    </div>
+    return jsonResponse({ success: false, error: "Unknown action: " + action });
+  } catch (err) {
+    return jsonResponse({ success: false, error: err.message || String(err) });
+  }
+}
 
-    <!-- قسم المحاضر -->
-    <div class="panel" id="lecturerPanel">
-      <div id="lecturerLoginBox">
-        <div class="field">
-          <label for="lecturerCodeInput">كود المحاضر</label>
-          <input type="password" id="lecturerCodeInput" placeholder="أدخل كود المحاضر (مثال: AZ2026)" />
-        </div>
-        <button type="button" class="btn" onclick="loginLecturer()">دخول المحاضر</button>
-      </div>
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
 
-      <div id="lecturerDashboard" class="hidden">
-        <div class="box">
-          <div><strong>المحاضر:</strong> <span id="lecNameDisplay"></span> (<span id="lecIdDisplay"></span>)</div>
-          <button type="button" class="btn btn-secondary" style="margin-top: 10px;" onclick="logoutLecturer()">تسجيل خروج</button>
-        </div>
+function getSheet(name) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    throw new Error("Sheet not found: " + name);
+  }
+  return sheet;
+}
 
-        <div class="box">
-          <h3 style="margin-top: 0;">إنشاء جلسة جديدة</h3>
-          <div class="field">
-            <label for="courseNameInput">اسم المقرر</label>
-            <input type="text" id="courseNameInput" placeholder="مثال: قواعد البيانات" />
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="courseCodeInput">رمز المقرر (اختياري)</label>
-              <input type="text" id="courseCodeInput" placeholder="مثال: IT201" />
-            </div>
-            <div class="field">
-              <label for="durationInput">مدة الجلسة بالدقائق</label>
-              <input type="number" id="durationInput" value="120" min="5" />
-            </div>
-          </div>
-          <button type="button" class="btn btn-success" onclick="createNewSession()">إنشاء الجلسة</button>
-          <div id="createdSessionBox" class="msg"></div>
-        </div>
+function handleGetAllQualityData(body) {
+  const passInput = String(body.password || body.qualityPassword || "").trim();
+  if (!passInput || passInput !== QUALITY_PASSWORD) {
+    return jsonResponse({ success: false, error: "كلمة مرور مكتب الجودة غير صحيحة" });
+  }
 
-        <div class="box">
-          <h3 style="margin-top: 0;">عرض سجل حضور جلسة</h3>
-          <div class="field">
-            <label for="reportCodeInput">رمز الجلسة</label>
-            <input type="text" id="reportCodeInput" placeholder="أدخل رمز الجلسة لعرض الحضور" style="text-transform: uppercase;" />
-          </div>
-          <button type="button" class="btn" onclick="loadAttendanceReport()">جلب كشف الحضور</button>
-          <div id="reportStatus" class="msg"></div>
-          <div id="reportTableWrap"></div>
-        </div>
-      </div>
+  const sessionsSheet = getSheet("Sessions");
+  const attSheet = getSheet("Attendance");
 
-      <div id="lecturerMsg" class="msg"></div>
-    </div>
-  </div>
-
-  <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbzxtwWcW_nQs2Vu1UrMqwvu6aUgGGKCH_mMrqSntsJ5nHjruU446Dnky73g4Ck_tQVwEA/exec";
-    const SAVED_STUDENT_KEY = "attendance_saved_student_id";
-    let currentLecturer = null;
-
-    window.addEventListener("DOMContentLoaded", function () {
-      const savedId = localStorage.getItem(SAVED_STUDENT_KEY);
-      if (savedId) {
-        document.getElementById("studentIdInput").value = savedId;
-        showMsg("studentMsg", "ok", "تم استرجاع الرقم الجامعي المحفوظ تلقائياً.");
-      }
+  const sessionRows = sessionsSheet.getDataRange().getValues();
+  const sessions = [];
+  for (let i = 1; i < sessionRows.length; i++) {
+    const shortCode = String(sessionRows[i][0] || "").trim().toUpperCase();
+    if (!shortCode) continue;
+    sessions.push({
+      shortCode: shortCode,
+      courseCode: String(sessionRows[i][1] || "").trim(),
+      courseName: String(sessionRows[i][2] || "").trim(),
+      lecturer: String(sessionRows[i][3] || "").trim(),
+      createdAt: String(sessionRows[i][4] || "").trim(),
+      expiresAt: String(sessionRows[i][5] || "").trim(),
+      status: String(sessionRows[i][6] || "active").trim()
     });
+  }
 
-    function switchTab(tab) {
-      const isStudent = tab === "student";
-      document.getElementById("tabStudentBtn").classList.toggle("active", isStudent);
-      document.getElementById("tabLecturerBtn").classList.toggle("active", !isStudent);
-      document.getElementById("studentPanel").classList.toggle("active", isStudent);
-      document.getElementById("lecturerPanel").classList.toggle("active", !isStudent);
-    }
+  const attRows = attSheet.getDataRange().getValues();
+  const records = [];
+  for (let i = 1; i < attRows.length; i++) {
+    const shortCode = String(attRows[i][0] || "").trim().toUpperCase();
+    const studentId = String(attRows[i][2] || "").trim();
+    if (!shortCode && !studentId) continue;
+    records.push({
+      shortCode: shortCode,
+      courseName: String(attRows[i][1] || "").trim(),
+      studentId: studentId,
+      studentName: String(attRows[i][3] || "").trim(),
+      lecturer: String(attRows[i][4] || "").trim(),
+      timestamp: String(attRows[i][5] || "").trim()
+    });
+  }
 
-    function showMsg(elId, type, text) {
-      const el = document.getElementById(elId);
-      el.className = "msg " + type;
-      el.textContent = text;
-    }
+  return jsonResponse({
+    success: true,
+    sessions: sessions,
+    records: records
+  });
+}
 
-    function changeSavedStudentId() {
-      const input = document.getElementById("studentIdInput");
-      input.focus();
-      input.select();
-      showMsg("studentMsg", "ok", "اكتب الرقم الجامعي الجديد ثم اضغط تسجيل الحضور ليتم حفظه تلقائياً.");
-    }
+function handleLoginLecturer(body) {
+  const codeInput = String(body.code || body.lecturerCode || "").trim().toUpperCase();
+  if (!codeInput) {
+    return jsonResponse({ success: false, error: "Lecturer code is required" });
+  }
 
-    function clearSavedStudentId() {
-      localStorage.removeItem(SAVED_STUDENT_KEY);
-      document.getElementById("studentIdInput").value = "";
-      showMsg("studentMsg", "ok", "تم مسح الرقم الجامعي المحفوظ من هذا الجهاز.");
-    }
+  const sheet = getSheet("Lecturers");
+  const values = sheet.getDataRange().getValues();
 
-    async function callApi(action, payload) {
-      if (!API_URL || API_URL === "PUT_YOUR_WEB_APP_URL_HERE") {
-        throw new Error("يرجى وضع رابط Web App URL الصحيح داخل API_URL أولاً.");
-      }
+  for (let i = 1; i < values.length; i++) {
+    const id = String(values[i][0] || "").trim();
+    const name = String(values[i][1] || "").trim();
+    const code = String(values[i][2] || "").trim().toUpperCase();
 
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(Object.assign({ action: action }, payload || {}))
+    if (code === codeInput) {
+      return jsonResponse({
+        success: true,
+        lecturer: { id: id, name: name, code: code }
       });
-
-      const data = await res.json();
-      return data;
     }
+  }
 
-    async function verifySessionOnly() {
-      const code = document.getElementById("sessionCodeInput").value.trim().toUpperCase();
-      if (!code) {
-        return showMsg("studentMsg", "err", "يرجى إدخال رمز الجلسة أولاً.");
-      }
+  return jsonResponse({ success: false, error: "Invalid lecturer code" });
+}
 
-      try {
-        showMsg("studentMsg", "ok", "جاري التحقق من الجلسة...");
-        const data = await callApi("verifySession", { shortCode: code });
-        if (!data.success) {
-          return showMsg("studentMsg", "err", data.error || "تعذر التحقق من الجلسة.");
-        }
-        const s = data.session || {};
-        showMsg(
-          "studentMsg",
-          "ok",
-          "الجلسة فعالة:\nالمقرر: " + (s.courseName || s.courseCode || "-") +
-          "\nالمحاضر: " + (s.lecturer || "-")
-        );
-      } catch (err) {
-        showMsg("studentMsg", "err", "خطأ في الاتصال: " + err.message);
-      }
+function generateShortCode(length) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let result = "";
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
+function handleCreateSession(body) {
+  const sheet = getSheet("Sessions");
+  const courseName = String(body.courseName || body.course || "").trim();
+  const courseCode = String(body.courseCode || "").trim();
+  const lecturerName = String(body.lecturerName || body.lecturer || "").trim();
+  const durationMinutes = Number(body.durationMinutes || body.duration || 120) || 120;
+
+  if (!courseName && !courseCode) {
+    return jsonResponse({ success: false, error: "Course name or code is required" });
+  }
+
+  const shortCode = String(body.shortCode || "").trim().toUpperCase() || generateShortCode(6);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + durationMinutes * 60 * 1000);
+
+  sheet.appendRow([
+    shortCode,
+    courseCode,
+    courseName,
+    lecturerName,
+    now.toISOString(),
+    expiresAt.toISOString(),
+    "active"
+  ]);
+
+  return jsonResponse({
+    success: true,
+    shortCode: shortCode,
+    expiresAt: expiresAt.toISOString()
+  });
+}
+
+function findSessionRow(shortCodeInput) {
+  const target = String(shortCodeInput || "").trim().toUpperCase();
+  if (!target) return null;
+
+  const sheet = getSheet("Sessions");
+  const values = sheet.getDataRange().getValues();
+
+  for (let i = 1; i < values.length; i++) {
+    const rowCode = String(values[i][0] || "").trim().toUpperCase();
+    if (rowCode === target) {
+      return {
+        rowIndex: i + 1,
+        shortCode: rowCode,
+        courseCode: String(values[i][1] || "").trim(),
+        courseName: String(values[i][2] || "").trim(),
+        lecturer: String(values[i][3] || "").trim(),
+        createdAt: values[i][4],
+        expiresAt: values[i][5],
+        status: String(values[i][6] || "active").trim().toLowerCase()
+      };
     }
+  }
+  return null;
+}
 
-    async function submitAttendance() {
-      const studentId = document.getElementById("studentIdInput").value.trim();
-      const shortCode = document.getElementById("sessionCodeInput").value.trim().toUpperCase();
+function isSessionExpired(session) {
+  if (session.status === "expired" || session.status === "closed") {
+    return true;
+  }
+  if (!session.expiresAt) return false;
+  const expDate = new Date(session.expiresAt);
+  if (isNaN(expDate.getTime())) return false;
+  return new Date().getTime() > expDate.getTime();
+}
 
-      if (!studentId) {
-        return showMsg("studentMsg", "err", "يرجى إدخال الرقم الجامعي.");
-      }
-      if (!shortCode) {
-        return showMsg("studentMsg", "err", "يرجى إدخال رمز الجلسة.");
-      }
+function handleVerifySession(body) {
+  const codeInput = String(body.shortCode || body.sessionCode || body.code || "").trim().toUpperCase();
+  if (!codeInput) {
+    return jsonResponse({ success: false, error: "Session code is required" });
+  }
 
-      try {
-        showMsg("studentMsg", "ok", "جاري تسجيل الحضور...");
-        const data = await callApi("markAttendance", {
-          studentId: studentId,
-          shortCode: shortCode
-        });
+  const session = findSessionRow(codeInput);
+  if (!session) {
+    return jsonResponse({ success: false, error: "Session not found" });
+  }
 
-        if (!data.success) {
-          return showMsg("studentMsg", "err", data.error || "فشل تسجيل الحضور.");
-        }
+  if (isSessionExpired(session)) {
+    return jsonResponse({ success: false, error: "Session is expired or closed" });
+  }
 
-        localStorage.setItem(SAVED_STUDENT_KEY, studentId);
-
-        const stName = (data.student && data.student.studentName) ? data.student.studentName : "";
-        const course = (data.session && data.session.courseName) ? data.session.courseName : "";
-        showMsg(
-          "studentMsg",
-          "ok",
-          "تم تسجيل حضورك بنجاح!\nالطالب: " + stName + " (" + studentId + ")\nالمقرر: " + course
-        );
-      } catch (err) {
-        showMsg("studentMsg", "err", "خطأ في الاتصال: " + err.message);
-      }
+  return jsonResponse({
+    success: true,
+    session: {
+      shortCode: session.shortCode,
+      courseCode: session.courseCode,
+      courseName: session.courseName,
+      lecturer: session.lecturer,
+      expiresAt: session.expiresAt
     }
+  });
+}
 
-    async function loginLecturer() {
-      const code = document.getElementById("lecturerCodeInput").value.trim().toUpperCase();
-      if (!code) {
-        return showMsg("lecturerMsg", "err", "يرجى إدخال كود المحاضر.");
-      }
+function findStudentById(studentIdInput) {
+  const target = String(studentIdInput || "").trim();
+  if (!target) return null;
 
-      try {
-        showMsg("lecturerMsg", "ok", "جاري التحقق من كود المحاضر...");
-        const data = await callApi("loginLecturer", { code: code });
-        if (!data.success || !data.lecturer) {
-          return showMsg("lecturerMsg", "err", data.error || "كود المحاضر غير صحيح.");
-        }
+  const sheet = getSheet("Students");
+  const values = sheet.getDataRange().getValues();
 
-        currentLecturer = data.lecturer;
-        document.getElementById("lecNameDisplay").textContent = currentLecturer.name;
-        document.getElementById("lecIdDisplay").textContent = currentLecturer.id;
-        document.getElementById("lecturerLoginBox").classList.add("hidden");
-        document.getElementById("lecturerDashboard").classList.remove("hidden");
-        showMsg("lecturerMsg", "ok", "مرحباً بك يا " + currentLecturer.name);
-      } catch (err) {
-        showMsg("lecturerMsg", "err", "خطأ في الاتصال: " + err.message);
-      }
+  for (let i = 1; i < values.length; i++) {
+    const id = String(values[i][0] || "").trim();
+    const name = String(values[i][1] || "").trim();
+    if (id === target) {
+      return { studentId: id, studentName: name };
     }
+  }
+  return null;
+}
 
-    function logoutLecturer() {
-      currentLecturer = null;
-      document.getElementById("lecturerCodeInput").value = "";
-      document.getElementById("lecturerDashboard").classList.add("hidden");
-      document.getElementById("lecturerLoginBox").classList.remove("hidden");
-      showMsg("lecturerMsg", "ok", "تم تسجيل الخروج.");
+function handleMarkAttendance(body) {
+  const studentIdInput = String(body.studentId || "").trim();
+  const sessionCodeInput = String(body.shortCode || body.sessionCode || body.code || "").trim().toUpperCase();
+
+  if (!studentIdInput) {
+    return jsonResponse({ success: false, error: "Student ID is required" });
+  }
+  if (!sessionCodeInput) {
+    return jsonResponse({ success: false, error: "Session code is required" });
+  }
+
+  const session = findSessionRow(sessionCodeInput);
+  if (!session) {
+    return jsonResponse({ success: false, error: "Session not found" });
+  }
+  if (isSessionExpired(session)) {
+    return jsonResponse({ success: false, error: "Session is expired or closed" });
+  }
+
+  const student = findStudentById(studentIdInput);
+  if (!student) {
+    return jsonResponse({ success: false, error: "Student ID not registered" });
+  }
+
+  const attSheet = getSheet("Attendance");
+  const attValues = attSheet.getDataRange().getValues();
+
+  for (let i = 1; i < attValues.length; i++) {
+    const existingCode = String(attValues[i][0] || "").trim().toUpperCase();
+    const existingStudentId = String(attValues[i][2] || "").trim();
+    if (existingCode === session.shortCode && existingStudentId === student.studentId) {
+      return jsonResponse({
+        success: false,
+        error: "Attendance already recorded for this session",
+        student: student
+      });
     }
+  }
 
-    async function createNewSession() {
-      if (!currentLecturer) {
-        return showMsg("createdSessionBox", "err", "يرجى تسجيل دخول المحاضر أولاً.");
-      }
+  const timestamp = new Date().toISOString();
+  attSheet.appendRow([
+    session.shortCode,
+    session.courseName || session.courseCode,
+    student.studentId,
+    student.studentName,
+    session.lecturer,
+    timestamp
+  ]);
 
-      const courseName = document.getElementById("courseNameInput").value.trim();
-      const courseCode = document.getElementById("courseCodeInput").value.trim();
-      const durationMinutes = Number(document.getElementById("durationInput").value) || 120;
+  return jsonResponse({
+    success: true,
+    message: "Attendance recorded successfully",
+    student: student,
+    session: {
+      shortCode: session.shortCode,
+      courseName: session.courseName || session.courseCode
+    },
+    timestamp: timestamp
+  });
+}
 
-      if (!courseName && !courseCode) {
-        return showMsg("createdSessionBox", "err", "يرجى إدخال اسم المقرر أو رمزه.");
-      }
+function handleGetAttendance(body) {
+  const sessionCodeInput = String(body.shortCode || body.sessionCode || body.code || "").trim().toUpperCase();
+  if (!sessionCodeInput) {
+    return jsonResponse({ success: false, error: "Session code is required" });
+  }
 
-      try {
-        showMsg("createdSessionBox", "ok", "جاري إنشاء الجلسة...");
-        const data = await callApi("createSession", {
-          courseName: courseName,
-          courseCode: courseCode,
-          lecturerName: currentLecturer.name,
-          durationMinutes: durationMinutes
-        });
+  const attSheet = getSheet("Attendance");
+  const values = attSheet.getDataRange().getValues();
+  const records = [];
 
-        if (!data.success) {
-          return showMsg("createdSessionBox", "err", data.error || "تعذر إنشاء الجلسة.");
-        }
-
-        document.getElementById("reportCodeInput").value = data.shortCode;
-        showMsg(
-          "createdSessionBox",
-          "ok",
-          "تم إنشاء الجلسة بنجاح!\nرمز الجلسة (Short Code): " + data.shortCode
-        );
-      } catch (err) {
-        showMsg("createdSessionBox", "err", "خطأ في الاتصال: " + err.message);
-      }
+  for (let i = 1; i < values.length; i++) {
+    const rowCode = String(values[i][0] || "").trim().toUpperCase();
+    if (rowCode === sessionCodeInput) {
+      records.push({
+        shortCode: rowCode,
+        courseName: String(values[i][1] || "").trim(),
+        studentId: String(values[i][2] || "").trim(),
+        studentName: String(values[i][3] || "").trim(),
+        lecturer: String(values[i][4] || "").trim(),
+        timestamp: String(values[i][5] || "").trim()
+      });
     }
+  }
 
-    async function loadAttendanceReport() {
-      const code = document.getElementById("reportCodeInput").value.trim().toUpperCase();
-      if (!code) {
-        return showMsg("reportStatus", "err", "يرجى إدخال رمز الجلسة.");
-      }
-
-      try {
-        showMsg("reportStatus", "ok", "جاري جلب كشف الحضور...");
-        const data = await callApi("getAttendance", { shortCode: code });
-        if (!data.success) {
-          return showMsg("reportStatus", "err", data.error || "تعذر جلب السجل.");
-        }
-
-        const records = data.records || [];
-        showMsg("reportStatus", "ok", "عدد الحاضرين في الجلسة (" + code + "): " + records.length);
-
-        if (records.length === 0) {
-          document.getElementById("reportTableWrap").innerHTML = "";
-          return;
-        }
-
-        let html = "<table><thead><tr><th>#</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>المقرر</th><th>الوقت</th></tr></thead><tbody>";
-        records.forEach(function (r, idx) {
-          html += "<tr>" +
-            "<td>" + (idx + 1) + "</td>" +
-            "<td>" + (r.studentId || "") + "</td>" +
-            "<td>" + (r.studentName || "") + "</td>" +
-            "<td>" + (r.courseName || "") + "</td>" +
-            "<td>" + (r.timestamp || "") + "</td>" +
-            "</tr>";
-        });
-        html += "</tbody></table>";
-        document.getElementById("reportTableWrap").innerHTML = html;
-      } catch (err) {
-        showMsg("reportStatus", "err", "خطأ في الاتصال: " + err.message);
-      }
-    }
-  </script>
-</body>
-</html>
+  return jsonResponse({
+    success: true,
+    shortCode: sessionCodeInput,
+    count: records.length,
+    records: records
+  });
+}
