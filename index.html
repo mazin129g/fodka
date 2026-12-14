@@ -167,21 +167,17 @@
           <h3 style="margin-top: 0;">إنشاء جلسة جديدة</h3>
           <div class="row">
             <div class="field">
-              <label for="lecMajorSelect">التخصص</label>
-              <select id="lecMajorSelect" onchange="syncLecturerLevels()">
-                <option value="IT">IT</option>
-              </select>
+              <label for="lecMajorSelect">1. التخصص</label>
+              <select id="lecMajorSelect" onchange="syncLecturerLevels()"></select>
             </div>
             <div class="field">
-              <label for="lecLevelSelect">الصف / المستوى</label>
-              <select id="lecLevelSelect" onchange="syncLecturerCourses()">
-                <option value="S3">S3</option>
-              </select>
+              <label for="lecLevelSelect">2. الفصل / الصف</label>
+              <select id="lecLevelSelect" onchange="syncLecturerCourses()"></select>
             </div>
           </div>
 
           <div class="field">
-            <label for="courseSelect">المادة الدراسية</label>
+            <label for="courseSelect">3. المادة الدراسية</label>
             <select id="courseSelect"></select>
           </div>
 
@@ -253,7 +249,7 @@
               </select>
             </div>
             <div class="field">
-              <label for="qaFilterLevel">2. الصف / المستوى</label>
+              <label for="qaFilterLevel">2. الصف / الفصل</label>
               <select id="qaFilterLevel" onchange="onQualityLevelChange()">
                 <option value="">كل الصفوف</option>
               </select>
@@ -289,7 +285,7 @@
   </div>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbxfEIW7npSWT8DshOIo4SmOT6i8KLlszLlu-fgXhOI4uVUpX60cQodc1gf8NC5pnw0O/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbxaDUHmbeUBD-z_UEDVUD0PvLc8AH9JdG5M-CON1QP-QyycITu8lrXtNpglHhAXl2hCJQ/exec";
     const SAVED_STUDENT_KEY = "attendance_saved_student_id";
 
     const ACADEMIC_CATALOG = {
@@ -302,6 +298,24 @@
           "Statistic & Probability",
           "Networking Fundamentals",
           "Principles Of Accounting"
+        ]
+      },
+      "MLS": {
+        "S3": [
+          "Practical hematology",
+          "Practical Clinical Chemistry",
+          "Clinical Chemistry-1",
+          "Parasitology-1",
+          "Hematology-1",
+          "English for Health Sciences-1",
+          "Histopathology-I",
+          "General pathology",
+          "Genetics",
+          "Basic immunology",
+          "Practical Microbiology",
+          "Practical histopathology",
+          "Microbiology-1",
+          "Practical parasitology"
         ]
       }
     };
@@ -433,6 +447,7 @@
         document.getElementById("lecIdDisplay").textContent = currentLecturer.id;
         document.getElementById("lecturerLoginBox").classList.add("hidden");
         document.getElementById("lecturerDashboard").classList.remove("hidden");
+        initLecturerCatalog();
         showMsg("lecturerMsg", "ok", "مرحباً بك يا " + currentLecturer.name);
       } catch (err) {
         showMsg("lecturerMsg", "err", "خطأ في الاتصال: " + err.message);
@@ -470,7 +485,7 @@
         if (!data.success) return showMsg("createdSessionBox", "err", data.error || "تعذر إنشاء الجلسة.");
 
         document.getElementById("reportCodeInput").value = data.shortCode;
-        showMsg("createdSessionBox", "ok", "تم إنشاء الجلسة بنجاح!\nالتخصص: " + major + "\nالصف: " + level + "\nالمادة: " + courseName + "\nرمز الجلسة: " + data.shortCode);
+        showMsg("createdSessionBox", "ok", "تم إنشاء الجلسة بنجاح!\nالتخصص: " + major + "\nالفصل: " + level + "\nالمادة: " + courseName + "\nرمز الجلسة: " + data.shortCode);
       } catch (err) {
         showMsg("createdSessionBox", "err", "خطأ في الاتصال: " + err.message);
       }
@@ -561,7 +576,7 @@
       const today = new Date().toLocaleDateString("ar-EG");
       const metaHtml = `
         <div><strong>التخصص:</strong> ${rep.major}</div>
-        <div><strong>الصف:</strong> ${rep.level}</div>
+        <div><strong>الصف/الفصل:</strong> ${rep.level}</div>
         <div><strong>المادة:</strong> ${rep.courseName}</div>
         <div><strong>المحاضر:</strong> ${rep.lecturer}</div>
         <div><strong>رمز الجلسة:</strong> ${rep.shortCode}</div>
@@ -706,7 +721,7 @@
       document.getElementById("qaTotalSessions").textContent = qaFilteredSessions.length;
       document.getElementById("qaTotalRecords").textContent = qaFilteredRecords.length;
 
-      let sHtml = "<table><thead><tr><th>رمز الجلسة</th><th>التخصص</th><th>الصف</th><th>المادة</th><th>المحاضر</th><th>عدد الحضور</th><th>التاريخ</th></tr></thead><tbody>";
+      let sHtml = "<table><thead><tr><th>رمز الجلسة</th><th>التخصص</th><th>الصف/الفصل</th><th>المادة</th><th>المحاضر</th><th>عدد الحضور</th><th>التاريخ</th></tr></thead><tbody>";
       qaFilteredSessions.forEach(s => {
         const count = qaAllRecords.filter(r => String(r.shortCode || "").toUpperCase() === String(s.shortCode || "").toUpperCase()).length;
         sHtml += `<tr><td><strong>${s.shortCode || ""}</strong></td><td>${s.major || ""}</td><td>${s.level || ""}</td><td>${s.courseName || ""}</td><td>${s.lecturer || ""}</td><td>${count}</td><td>${s.createdAt || ""}</td></tr>`;
@@ -714,7 +729,7 @@
       sHtml += "</tbody></table>";
       document.getElementById("qaSessionsWrap").innerHTML = qaFilteredSessions.length ? sHtml : "<div style='color:#64748b;font-size:13px;'>لا توجد محاضرات مطابقة للاختيار الحالي.</div>";
 
-      let rHtml = "<table><thead><tr><th>#</th><th>رمز الجلسة</th><th>التخصص</th><th>الصف</th><th>المادة</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>الوقت</th></tr></thead><tbody>";
+      let rHtml = "<table><thead><tr><th>#</th><th>رمز الجلسة</th><th>التخصص</th><th>الصف/الفصل</th><th>المادة</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>الوقت</th></tr></thead><tbody>";
       qaFilteredRecords.forEach((r, i) => {
         rHtml += `<tr><td>${i + 1}</td><td>${r.shortCode || ""}</td><td>${r.major || ""}</td><td>${r.level || ""}</td><td>${r.courseName || ""}</td><td>${r.studentId || ""}</td><td>${r.studentName || ""}</td><td>${r.timestamp || ""}</td></tr>`;
       });
@@ -724,7 +739,7 @@
 
     function exportQualityCSV() {
       if (!qaFilteredRecords.length) return showMsg("qualityMsg", "err", "لا توجد بيانات لتصديرها.");
-      const headers = ["رمز الجلسة", "التخصص", "الصف", "المادة", "الرقم الجامعي", "اسم الطالب", "وقت التسجيل"];
+      const headers = ["رمز الجلسة", "التخصص", "الصف/الفصل", "المادة", "الرقم الجامعي", "اسم الطالب", "وقت التسجيل"];
       const lines = [headers.join(",")];
       qaFilteredRecords.forEach(r => {
         const row = [r.shortCode, r.major, r.level, r.courseName, r.studentId, r.studentName, r.timestamp].map(v => `"${String(v || "").replace(/"/g, '""')}"`);
@@ -749,7 +764,7 @@
 
       const metaHtml = `
         <div><strong>التخصص:</strong> ${major}</div>
-        <div><strong>الصف:</strong> ${level}</div>
+        <div><strong>الصف/الفصل:</strong> ${level}</div>
         <div><strong>المادة:</strong> ${course}</div>
         <div><strong>إجمالي السجلات:</strong> ${qaFilteredRecords.length}</div>
         <div><strong>تاريخ التقرير:</strong> ${today}</div>
