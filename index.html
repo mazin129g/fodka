@@ -13,7 +13,7 @@
       padding: 20px;
     }
     .container {
-      max-width: 860px;
+      max-width: 960px;
       margin: 0 auto;
       background: #ffffff;
       border-radius: 14px;
@@ -70,6 +70,8 @@
     .btn-secondary:hover { background: #334155; }
     .btn-success { background: #15803d; }
     .btn-success:hover { background: #166534; }
+    .btn-warn { background: #b45309; }
+    .btn-warn:hover { background: #92400e; }
     .btn-pdf { background: #b91c1c; }
     .btn-pdf:hover { background: #991b1b; }
     .msg {
@@ -109,6 +111,9 @@
     th { background: #e2e8f0; }
     .table-scroll { overflow-x: auto; }
     .hidden { display: none; }
+    .badge-ok { color: #15803d; font-weight: bold; }
+    .badge-warn { color: #b45309; font-weight: bold; }
+    .badge-danger { color: #b91c1c; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -126,12 +131,12 @@
     <div class="panel active" id="studentPanel">
       <div class="field">
         <label for="studentIdInput">الرقم الجامعي للطالب</label>
-        <input type="password" id="studentIdInput" placeholder="أدخل رقمك الجامعي (مثال: 24-11004906)" autocomplete="off" />
+        <input type="text" id="studentIdInput" placeholder="أدخل رقمك الجامعي (مثال: 24-11004906)" autocomplete="off" />
       </div>
 
       <div class="row">
-        <button type="button" class="btn btn-secondary" onclick="changeSavedStudentId()">تغيير الرقم المحفوظ</button>
-        <button type="button" class="btn btn-secondary" onclick="clearSavedStudentId()">مسح الرقم المحفوظ</button>
+        <button type="button" class="btn btn-secondary" onclick="clearSavedStudentId()">مسح الرقم من الجهاز</button>
+        <button type="button" class="btn btn-warn" onclick="checkStudentSummary()">استعلام عن نسبة حضوري</button>
       </div>
 
       <div class="field" style="margin-top: 14px;">
@@ -145,6 +150,7 @@
       </div>
 
       <div id="studentMsg" class="msg"></div>
+      <div class="table-scroll" id="studentSummaryWrap"></div>
     </div>
 
     <!-- 2. قسم المحاضر -->
@@ -152,7 +158,7 @@
       <div id="lecturerLoginBox">
         <div class="field">
           <label for="lecturerCodeInput">كود المحاضر</label>
-          <input type="password" id="lecturerCodeInput" placeholder="أدخل كود المحاضر (مثال: AZ2026)" />
+          <input type="password" id="lecturerCodeInput" placeholder="أدخل كود المحاضر" />
         </div>
         <button type="button" class="btn" onclick="loginLecturer()">دخول المحاضر</button>
       </div>
@@ -183,30 +189,56 @@
 
           <div class="row">
             <div class="field">
-              <label for="courseCodeInput">رمز المقرر (اختياري)</label>
-              <input type="text" id="courseCodeInput" placeholder="مثال: IT203" />
+              <label for="roomSelect">4. القاعة / المعمل</label>
+              <select id="roomSelect"></select>
             </div>
             <div class="field">
               <label for="durationInput">مدة الجلسة بالدقائق</label>
               <input type="number" id="durationInput" value="120" min="5" />
             </div>
           </div>
+
+          <div class="field">
+            <label for="courseCodeInput">رمز المقرر (اختياري)</label>
+            <input type="text" id="courseCodeInput" placeholder="مثال: IT101" />
+          </div>
+
           <button type="button" class="btn btn-success" onclick="createNewSession()">إنشاء الجلسة</button>
           <div id="createdSessionBox" class="msg"></div>
         </div>
 
         <div class="box">
-          <h3 style="margin-top: 0;">كشف حضور الجلسة واستخراج PDF</h3>
+          <h3 style="margin-top: 0;">كشف الحضور والغياب واستخراج PDF</h3>
           <div class="field">
             <label for="reportCodeInput">رمز الجلسة</label>
-            <input type="text" id="reportCodeInput" placeholder="أدخل رمز الجلسة لعرض الحضور" style="text-transform: uppercase;" />
+            <input type="text" id="reportCodeInput" placeholder="أدخل رمز الجلسة لعرض الكشف" style="text-transform: uppercase;" />
           </div>
           <div class="row">
-            <button type="button" class="btn" onclick="loadAttendanceReport()">جلب كشف الحضور</button>
+            <button type="button" class="btn" onclick="loadAttendanceReport()">جلب كشف الحضور والغياب</button>
             <button type="button" class="btn btn-pdf hidden" id="exportLecPdfBtn" onclick="exportLecturerPDF()">استخراج كشف PDF</button>
           </div>
           <div id="reportStatus" class="msg"></div>
+
+          <div class="stats-grid hidden" id="lecReportStats">
+            <div class="stat-card">
+              <div class="stat-num" id="lecPresentCount">0</div>
+              <div class="stat-lbl">الحاضرون</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" style="color:#b91c1c;" id="lecAbsentCount">0</div>
+              <div class="stat-lbl">الغائبون</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" style="color:#15803d;" id="lecAttendanceRate">0%</div>
+              <div class="stat-lbl">نسبة الحضور</div>
+            </div>
+          </div>
+
+          <h4 style="margin: 14px 0 6px;">قائمة الحاضرين</h4>
           <div class="table-scroll" id="reportTableWrap"></div>
+
+          <h4 style="margin: 18px 0 6px;">قائمة الغائبين</h4>
+          <div class="table-scroll" id="absentTableWrap"></div>
         </div>
       </div>
 
@@ -239,6 +271,14 @@
               <div class="stat-num" id="qaTotalRecords">0</div>
               <div class="stat-lbl">سجلات الحضور المعروضة</div>
             </div>
+            <div class="stat-card">
+              <div class="stat-num" style="color:#15803d;" id="qaAvgRate">0%</div>
+              <div class="stat-lbl">متوسط نسبة الحضور</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" style="color:#b91c1c;" id="qaAlertCount">0</div>
+              <div class="stat-lbl">تنبيه غياب (&lt; 75%)</div>
+            </div>
           </div>
 
           <div class="row">
@@ -263,10 +303,34 @@
           </div>
 
           <div class="row">
+            <div class="field">
+              <label for="qaFilterRoom">4. القاعة / المعمل</label>
+              <select id="qaFilterRoom" onchange="applyQualityFilter()">
+                <option value="">كل القاعات والمعامل</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="qaFilterStatus">5. حالة الالتزام</label>
+              <select id="qaFilterStatus" onchange="renderStudentRatesTable()">
+                <option value="">كل الطلاب</option>
+                <option value="danger">تنبيه غياب (أقل من 75%)</option>
+                <option value="warn">متوسط (75% - 84%)</option>
+                <option value="ok">منتظم (85% فأعلى)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
             <button type="button" class="btn" onclick="refreshQualityData()">تحديث البيانات</button>
-            <button type="button" class="btn btn-success" onclick="exportQualityCSV()">تصدير البيانات (Excel / CSV)</button>
+            <button type="button" class="btn btn-success" onclick="exportQualityCSV()">تصدير السجلات (CSV)</button>
+            <button type="button" class="btn btn-warn" onclick="exportQualityRatesCSV()">تصدير نسب الطلاب (CSV)</button>
             <button type="button" class="btn btn-pdf" onclick="exportQualityPDF()">طباعة تقرير الجودة (PDF)</button>
           </div>
+        </div>
+
+        <div class="box">
+          <h3 style="margin-top: 0;">نسب حضور الطلاب حسب الفلتر الحالي</h3>
+          <div class="table-scroll" id="qaRatesWrap"></div>
         </div>
 
         <div class="box">
@@ -285,11 +349,20 @@
   </div>
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbxaDUHmbeUBD-z_UEDVUD0PvLc8AH9JdG5M-CON1QP-QyycITu8lrXtNpglHhAXl2hCJQ/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbyywfk4XSlL8Mvx-vywasWoLtaVX-KnUxghCqdH8siLC38kM-DV_IU7kgnuhz49pz6A/exec";
     const SAVED_STUDENT_KEY = "attendance_saved_student_id";
+    const DEVICE_ID_KEY = "attendance_device_id";
 
     const ACADEMIC_CATALOG = {
       "IT": {
+        "S1": [
+          "Discrete Mathematics I",
+          "Calculus",
+          "Computer Application",
+          "Computer System",
+          "Study Skills",
+          "English I"
+        ],
         "S3": [
           "English language-III",
           "Linear Algebra",
@@ -320,22 +393,51 @@
       }
     };
 
+    const ROOMS_CATALOG = [
+      "Room 1", "Room 2", "Room 3", "Room 4", "Room 5",
+      "Room 6", "Room 7", "Room 8", "Room 9", "Room 10",
+      "Room 11", "Room 12", "Room 13", "Room 14",
+      "IT Lab", "Physical Therapy Lab", "Pharmacy Lab", "MLS Lab"
+    ];
+
     let currentLecturer = null;
     let lastLecturerReport = null;
     let qaToken = "";
+    let qaAllStudents = [];
     let qaAllSessions = [];
     let qaAllRecords = [];
     let qaFilteredSessions = [];
     let qaFilteredRecords = [];
+    let qaComputedRates = [];
+    let qaDisplayedRates = [];
+
+    function getOrCreateDeviceId() {
+      let devId = localStorage.getItem(DEVICE_ID_KEY);
+      if (!devId) {
+        devId = "DEV-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+        localStorage.setItem(DEVICE_ID_KEY, devId);
+      }
+      return devId;
+    }
 
     window.addEventListener("DOMContentLoaded", function () {
+      getOrCreateDeviceId();
       const savedId = localStorage.getItem(SAVED_STUDENT_KEY);
       if (savedId) {
         document.getElementById("studentIdInput").value = savedId;
-        showMsg("studentMsg", "ok", "تم استرجاع الرقم الجامعي المحفوظ تلقائياً.");
+        showMsg("studentMsg", "ok", "تم استرجاع الرقم الجامعي المحفوظ على هذا الجهاز.");
       }
+      initRoomsCatalog();
       initLecturerCatalog();
     });
+
+    function initRoomsCatalog() {
+      const roomSel = document.getElementById("roomSelect");
+      roomSel.innerHTML = ROOMS_CATALOG.map(r => `<option value="${r}">${r}</option>`).join("");
+
+      const qaRoomSel = document.getElementById("qaFilterRoom");
+      qaRoomSel.innerHTML = `<option value="">كل القاعات والمعامل</option>` + ROOMS_CATALOG.map(r => `<option value="${r}">${r}</option>`).join("");
+    }
 
     function initLecturerCatalog() {
       const majorSel = document.getElementById("lecMajorSelect");
@@ -376,17 +478,11 @@
       el.textContent = text;
     }
 
-    function changeSavedStudentId() {
-      const input = document.getElementById("studentIdInput");
-      input.focus();
-      input.select();
-      showMsg("studentMsg", "ok", "اكتب الرقم الجامعي الجديد ثم اضغط تسجيل الحضور ليتم حفظه تلقائياً.");
-    }
-
     function clearSavedStudentId() {
       localStorage.removeItem(SAVED_STUDENT_KEY);
       document.getElementById("studentIdInput").value = "";
-      showMsg("studentMsg", "ok", "تم مسح الرقم الجامعي المحفوظ من هذا الجهاز.");
+      document.getElementById("studentSummaryWrap").innerHTML = "";
+      showMsg("studentMsg", "ok", "تم مسح الرقم المحفوظ من هذا المتصفح. (ملاحظة: قفل الجهاز مرتبط بقاعدة البيانات في الشيت).");
     }
 
     async function callApi(action, payload) {
@@ -407,7 +503,13 @@
         const data = await callApi("verifySession", { shortCode: code });
         if (!data.success) return showMsg("studentMsg", "err", data.error || "تعذر التحقق من الجلسة.");
         const s = data.session || {};
-        showMsg("studentMsg", "ok", "الجلسة فعالة:\nالمادة: " + (s.courseName || s.courseCode || "-") + "\nالمحاضر: " + (s.lecturer || "-"));
+        showMsg(
+          "studentMsg",
+          "ok",
+          "الجلسة فعالة:\nالمادة: " + (s.courseName || s.courseCode || "-") +
+          "\nالقاعة / المعمل: " + (s.room || "-") +
+          "\nالمحاضر: " + (s.lecturer || "-")
+        );
       } catch (err) {
         showMsg("studentMsg", "err", "خطأ في الاتصال: " + err.message);
       }
@@ -416,18 +518,69 @@
     async function submitAttendance() {
       const studentId = document.getElementById("studentIdInput").value.trim();
       const shortCode = document.getElementById("sessionCodeInput").value.trim().toUpperCase();
+      const deviceId = getOrCreateDeviceId();
+
       if (!studentId) return showMsg("studentMsg", "err", "يرجى إدخال الرقم الجامعي.");
       if (!shortCode) return showMsg("studentMsg", "err", "يرجى إدخال رمز الجلسة.");
 
       try {
-        showMsg("studentMsg", "ok", "جاري تسجيل الحضور...");
-        const data = await callApi("markAttendance", { studentId: studentId, shortCode: shortCode });
+        showMsg("studentMsg", "ok", "جاري التحقق من الهوية والجهاز وتسجيل الحضور...");
+        const data = await callApi("markAttendance", {
+          studentId: studentId,
+          shortCode: shortCode,
+          deviceId: deviceId
+        });
         if (!data.success) return showMsg("studentMsg", "err", data.error || "فشل تسجيل الحضور.");
 
         localStorage.setItem(SAVED_STUDENT_KEY, studentId);
         const stName = (data.student && data.student.studentName) ? data.student.studentName : "";
         const course = (data.session && data.session.courseName) ? data.session.courseName : "";
-        showMsg("studentMsg", "ok", "تم تسجيل حضورك بنجاح!\nالطالب: " + stName + " (" + studentId + ")\nالمادة: " + course);
+        const room = (data.session && data.session.room) ? data.session.room : "";
+        showMsg(
+          "studentMsg",
+          "ok",
+          "تم تسجيل حضورك بنجاح!\nالطالب: " + stName + " (" + studentId + ")" +
+          "\nالمادة: " + course +
+          "\nالقاعة / المعمل: " + room
+        );
+      } catch (err) {
+        showMsg("studentMsg", "err", "خطأ في الاتصال: " + err.message);
+      }
+    }
+
+    async function checkStudentSummary() {
+      const studentId = document.getElementById("studentIdInput").value.trim();
+      if (!studentId) return showMsg("studentMsg", "err", "يرجى إدخال الرقم الجامعي أولاً.");
+
+      try {
+        showMsg("studentMsg", "ok", "جاري حساب نسبة حضورك...");
+        const data = await callApi("getStudentSummary", { studentId: studentId });
+        if (!data.success) return showMsg("studentMsg", "err", data.error || "تعذر جلب بيانات الطالب.");
+
+        const st = data.student || {};
+        const items = data.summary || [];
+        showMsg(
+          "studentMsg",
+          "ok",
+          "الطالب: " + (st.studentName || "") + " | التخصص: " + (st.major || "") + " | الفصل: " + (st.level || "")
+        );
+
+        if (!items.length) {
+          document.getElementById("studentSummaryWrap").innerHTML = "<div style='color:#64748b;font-size:13px;margin-top:8px;'>لا توجد محاضرات مسجلة بعد لهذا التخصص والفصل.</div>";
+          return;
+        }
+
+        let html = "<table><thead><tr><th>المادة</th><th>المحاضرات المنفذة</th><th>عدد الحضور</th><th>النسبة</th><th>الحالة</th></tr></thead><tbody>";
+        items.forEach(item => {
+          const pct = item.rate || 0;
+          let badge = `<span class="badge-ok">منتظم</span>`;
+          if (pct < 75) badge = `<span class="badge-danger">تنبيه غياب</span>`;
+          else if (pct < 85) badge = `<span class="badge-warn">متوسط</span>`;
+
+          html += `<tr><td>${item.courseName}</td><td>${item.totalSessions}</td><td>${item.attended}</td><td>${pct}%</td><td>${badge}</td></tr>`;
+        });
+        html += "</tbody></table>";
+        document.getElementById("studentSummaryWrap").innerHTML = html;
       } catch (err) {
         showMsg("studentMsg", "err", "خطأ في الاتصال: " + err.message);
       }
@@ -447,6 +600,7 @@
         document.getElementById("lecIdDisplay").textContent = currentLecturer.id;
         document.getElementById("lecturerLoginBox").classList.add("hidden");
         document.getElementById("lecturerDashboard").classList.remove("hidden");
+        initRoomsCatalog();
         initLecturerCatalog();
         showMsg("lecturerMsg", "ok", "مرحباً بك يا " + currentLecturer.name);
       } catch (err) {
@@ -459,6 +613,9 @@
       lastLecturerReport = null;
       document.getElementById("lecturerCodeInput").value = "";
       document.getElementById("exportLecPdfBtn").classList.add("hidden");
+      document.getElementById("lecReportStats").classList.add("hidden");
+      document.getElementById("reportTableWrap").innerHTML = "";
+      document.getElementById("absentTableWrap").innerHTML = "";
       document.getElementById("lecturerDashboard").classList.add("hidden");
       document.getElementById("lecturerLoginBox").classList.remove("hidden");
       showMsg("lecturerMsg", "ok", "تم تسجيل الخروج.");
@@ -469,6 +626,7 @@
       const major = document.getElementById("lecMajorSelect").value;
       const level = document.getElementById("lecLevelSelect").value;
       const courseName = document.getElementById("courseSelect").value;
+      const room = document.getElementById("roomSelect").value;
       const courseCode = document.getElementById("courseCodeInput").value.trim();
       const durationMinutes = Number(document.getElementById("durationInput").value) || 120;
 
@@ -478,6 +636,7 @@
           major: major,
           level: level,
           courseName: courseName,
+          room: room,
           courseCode: courseCode,
           lecturerName: currentLecturer.name,
           durationMinutes: durationMinutes
@@ -485,7 +644,15 @@
         if (!data.success) return showMsg("createdSessionBox", "err", data.error || "تعذر إنشاء الجلسة.");
 
         document.getElementById("reportCodeInput").value = data.shortCode;
-        showMsg("createdSessionBox", "ok", "تم إنشاء الجلسة بنجاح!\nالتخصص: " + major + "\nالفصل: " + level + "\nالمادة: " + courseName + "\nرمز الجلسة: " + data.shortCode);
+        showMsg(
+          "createdSessionBox",
+          "ok",
+          "تم إنشاء الجلسة بنجاح!\nالتخصص: " + major +
+          "\nالفصل: " + level +
+          "\nالمادة: " + courseName +
+          "\nالقاعة / المعمل: " + room +
+          "\nرمز الجلسة: " + data.shortCode
+        );
       } catch (err) {
         showMsg("createdSessionBox", "err", "خطأ في الاتصال: " + err.message);
       }
@@ -496,35 +663,57 @@
       if (!code) return showMsg("reportStatus", "err", "يرجى إدخال رمز الجلسة.");
 
       try {
-        showMsg("reportStatus", "ok", "جاري جلب كشف الحضور...");
+        showMsg("reportStatus", "ok", "جاري جلب كشف الحضور والغياب...");
         const data = await callApi("getAttendance", { shortCode: code });
         if (!data.success) return showMsg("reportStatus", "err", data.error || "تعذر جلب السجل.");
 
         const records = data.records || [];
+        const absentees = data.absentees || [];
+        const sess = data.session || {};
+        const totalRoster = records.length + absentees.length;
+        const rate = totalRoster > 0 ? Math.round((records.length / totalRoster) * 100) : 0;
+
         lastLecturerReport = {
           shortCode: code,
-          lecturer: currentLecturer ? currentLecturer.name : "-",
-          courseName: records[0] ? records[0].courseName : (document.getElementById("courseSelect").value || "-"),
-          major: records[0] ? records[0].major : document.getElementById("lecMajorSelect").value,
-          level: records[0] ? records[0].level : document.getElementById("lecLevelSelect").value,
-          records: records
+          lecturer: currentLecturer ? currentLecturer.name : (sess.lecturer || "-"),
+          courseName: sess.courseName || (records[0] ? records[0].courseName : document.getElementById("courseSelect").value || "-"),
+          major: sess.major || document.getElementById("lecMajorSelect").value,
+          level: sess.level || document.getElementById("lecLevelSelect").value,
+          room: sess.room || document.getElementById("roomSelect").value,
+          records: records,
+          absentees: absentees
         };
 
-        showMsg("reportStatus", "ok", "عدد الحاضرين في الجلسة (" + code + "): " + records.length);
+        document.getElementById("lecReportStats").classList.remove("hidden");
+        document.getElementById("lecPresentCount").textContent = records.length;
+        document.getElementById("lecAbsentCount").textContent = absentees.length;
+        document.getElementById("lecAttendanceRate").textContent = rate + "%";
 
-        if (records.length === 0) {
-          document.getElementById("reportTableWrap").innerHTML = "";
-          document.getElementById("exportLecPdfBtn").classList.add("hidden");
-          return;
-        }
+        showMsg("reportStatus", "ok", "تم جلب الكشف للجلسة (" + code + ") — الحضور: " + records.length + " | الغياب: " + absentees.length);
 
         document.getElementById("exportLecPdfBtn").classList.remove("hidden");
-        let html = "<table><thead><tr><th>#</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>المادة</th><th>الوقت</th></tr></thead><tbody>";
-        records.forEach(function (r, idx) {
-          html += "<tr><td>" + (idx + 1) + "</td><td>" + (r.studentId || "") + "</td><td>" + (r.studentName || "") + "</td><td>" + (r.courseName || "") + "</td><td>" + (r.timestamp || "") + "</td></tr>";
-        });
-        html += "</tbody></table>";
-        document.getElementById("reportTableWrap").innerHTML = html;
+
+        if (records.length === 0) {
+          document.getElementById("reportTableWrap").innerHTML = "<div style='color:#64748b;font-size:13px;'>لا يوجد طلاب مسجلون حضورياً حتى الآن.</div>";
+        } else {
+          let html = "<table><thead><tr><th>#</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>المادة</th><th>الوقت</th></tr></thead><tbody>";
+          records.forEach(function (r, idx) {
+            html += "<tr><td>" + (idx + 1) + "</td><td>" + (r.studentId || "") + "</td><td>" + (r.studentName || "") + "</td><td>" + (r.courseName || "") + "</td><td>" + (r.timestamp || "") + "</td></tr>";
+          });
+          html += "</tbody></table>";
+          document.getElementById("reportTableWrap").innerHTML = html;
+        }
+
+        if (absentees.length === 0) {
+          document.getElementById("absentTableWrap").innerHTML = "<div style='color:#15803d;font-size:13px;'>لا يوجد غائبون في هذه الجلسة.</div>";
+        } else {
+          let aHtml = "<table><thead><tr><th>#</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>التخصص</th><th>الفصل</th></tr></thead><tbody>";
+          absentees.forEach(function (a, idx) {
+            aHtml += "<tr><td>" + (idx + 1) + "</td><td>" + (a.studentId || "") + "</td><td>" + (a.studentName || "") + "</td><td>" + (a.major || "") + "</td><td>" + (a.level || "") + "</td></tr>";
+          });
+          aHtml += "</tbody></table>";
+          document.getElementById("absentTableWrap").innerHTML = aHtml;
+        }
       } catch (err) {
         showMsg("reportStatus", "err", "خطأ في الاتصال: " + err.message);
       }
@@ -546,7 +735,7 @@
     .header { text-align: center; border-bottom: 2px solid #1e293b; padding-bottom: 12px; margin-bottom: 16px; }
     .header h2 { margin: 0 0 6px; font-size: 20px; }
     .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; background: #f8fafc; border: 1px solid #cbd5e1; padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; font-size: 13px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 14px; }
     th, td { border: 1px solid #334155; padding: 8px; text-align: right; }
     th { background: #e2e8f0; }
     .footer { margin-top: 30px; display: flex; justify-content: space-between; font-size: 13px; }
@@ -555,7 +744,7 @@
 </head>
 <body>
   <div class="header">
-    <h2>كشف حضور المحاضرة الأكاديمية</h2>
+    <h2>كلية الرياض العالمية — كشف الحضور والغياب الأكاديمي</h2>
     <div>نظام إدارة ومتابعة الحضور</div>
   </div>
   <div class="meta">${metaHtml}</div>
@@ -571,21 +760,30 @@
     }
 
     function exportLecturerPDF() {
-      if (!lastLecturerReport || !lastLecturerReport.records.length) return;
+      if (!lastLecturerReport) return;
       const rep = lastLecturerReport;
       const today = new Date().toLocaleDateString("ar-EG");
       const metaHtml = `
         <div><strong>التخصص:</strong> ${rep.major}</div>
         <div><strong>الصف/الفصل:</strong> ${rep.level}</div>
         <div><strong>المادة:</strong> ${rep.courseName}</div>
+        <div><strong>القاعة/المعمل:</strong> ${rep.room}</div>
         <div><strong>المحاضر:</strong> ${rep.lecturer}</div>
         <div><strong>رمز الجلسة:</strong> ${rep.shortCode}</div>
-        <div><strong>عدد الحضور:</strong> ${rep.records.length}</div>
-        <div><strong>تاريخ الطباعة:</strong> ${today}</div>
+        <div><strong>الحضور:</strong> ${rep.records.length} | <strong>الغياب:</strong> ${rep.absentees.length}</div>
+        <div><strong>التاريخ:</strong> ${today}</div>
       `;
+
       let rows = rep.records.map((r, i) => `<tr><td>${i + 1}</td><td>${r.studentId || ""}</td><td>${r.studentName || ""}</td><td>${r.timestamp || ""}</td></tr>`).join("");
-      const tableHtml = `<table><thead><tr><th>م</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>وقت التسجيل</th></tr></thead><tbody>${rows}</tbody></table>`;
-      openPrintWindow("كشف حضور - " + rep.shortCode, metaHtml, tableHtml);
+      let absRows = rep.absentees.map((a, i) => `<tr><td>${i + 1}</td><td>${a.studentId || ""}</td><td>${a.studentName || ""}</td></tr>`).join("");
+
+      const tableHtml = `
+        <h4>الحاضرون</h4>
+        <table><thead><tr><th>م</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>وقت التسجيل</th></tr></thead><tbody>${rows || "<tr><td colspan='4'>لا يوجد حاضرون</td></tr>"}</tbody></table>
+        <h4>الغائبون</h4>
+        <table><thead><tr><th>م</th><th>الرقم الجامعي</th><th>اسم الطالب</th></tr></thead><tbody>${absRows || "<tr><td colspan='3'>لا يوجد غائبون</td></tr>"}</tbody></table>
+      `;
+      openPrintWindow("كشف حضور وغياب - " + rep.shortCode, metaHtml, tableHtml);
     }
 
     async function loginQuality() {
@@ -600,6 +798,7 @@
         qaToken = pass;
         document.getElementById("qualityLoginBox").classList.add("hidden");
         document.getElementById("qualityDashboard").classList.remove("hidden");
+        initRoomsCatalog();
         renderQualityData(data);
         showMsg("qualityMsg", "ok", "تم الدخول إلى لوحة مكتب الجودة بنجاح.");
       } catch (err) {
@@ -621,6 +820,7 @@
     }
 
     function renderQualityData(data) {
+      qaAllStudents = data.students || [];
       qaAllSessions = data.sessions || [];
       qaAllRecords = data.records || [];
       populateQualityMajors();
@@ -629,6 +829,7 @@
 
     function populateQualityMajors() {
       const majorsSet = new Set(Object.keys(ACADEMIC_CATALOG));
+      qaAllStudents.forEach(st => { if (st.major) majorsSet.add(st.major); });
       qaAllSessions.forEach(s => { if (s.major) majorsSet.add(s.major); });
       qaAllRecords.forEach(r => { if (r.major) majorsSet.add(r.major); });
 
@@ -648,6 +849,9 @@
         Object.values(ACADEMIC_CATALOG).forEach(lvObj => Object.keys(lvObj).forEach(l => levelsSet.add(l)));
       }
 
+      qaAllStudents.forEach(st => {
+        if ((!major || st.major === major) && st.level) levelsSet.add(st.level);
+      });
       qaAllSessions.forEach(s => {
         if ((!major || s.major === major) && s.level) levelsSet.add(s.level);
       });
@@ -705,26 +909,35 @@
       const major = document.getElementById("qaFilterMajor").value;
       const level = document.getElementById("qaFilterLevel").value;
       const course = document.getElementById("qaFilterCourse").value;
+      const room = document.getElementById("qaFilterRoom").value;
 
       qaFilteredSessions = qaAllSessions.filter(s => {
         return (!major || s.major === major) &&
                (!level || s.level === level) &&
-               (!course || s.courseName === course);
+               (!course || s.courseName === course) &&
+               (!room || s.room === room);
       });
 
+      const matchingCodes = new Set(qaFilteredSessions.map(s => String(s.shortCode || "").toUpperCase()));
+
       qaFilteredRecords = qaAllRecords.filter(r => {
+        const matchCode = !room ? true : matchingCodes.has(String(r.shortCode || "").toUpperCase());
         return (!major || r.major === major) &&
                (!level || r.level === level) &&
-               (!course || r.courseName === course);
+               (!course || r.courseName === course) &&
+               matchCode;
       });
 
       document.getElementById("qaTotalSessions").textContent = qaFilteredSessions.length;
       document.getElementById("qaTotalRecords").textContent = qaFilteredRecords.length;
 
-      let sHtml = "<table><thead><tr><th>رمز الجلسة</th><th>التخصص</th><th>الصف/الفصل</th><th>المادة</th><th>المحاضر</th><th>عدد الحضور</th><th>التاريخ</th></tr></thead><tbody>";
+      computeQualityStudentRates(major, level, matchingCodes);
+      renderStudentRatesTable();
+
+      let sHtml = "<table><thead><tr><th>رمز الجلسة</th><th>التخصص</th><th>الصف/الفصل</th><th>المادة</th><th>القاعة/المعمل</th><th>المحاضر</th><th>عدد الحضور</th><th>التاريخ</th></tr></thead><tbody>";
       qaFilteredSessions.forEach(s => {
         const count = qaAllRecords.filter(r => String(r.shortCode || "").toUpperCase() === String(s.shortCode || "").toUpperCase()).length;
-        sHtml += `<tr><td><strong>${s.shortCode || ""}</strong></td><td>${s.major || ""}</td><td>${s.level || ""}</td><td>${s.courseName || ""}</td><td>${s.lecturer || ""}</td><td>${count}</td><td>${s.createdAt || ""}</td></tr>`;
+        sHtml += `<tr><td><strong>${s.shortCode || ""}</strong></td><td>${s.major || ""}</td><td>${s.level || ""}</td><td>${s.courseName || ""}</td><td>${s.room || ""}</td><td>${s.lecturer || ""}</td><td>${count}</td><td>${s.createdAt || ""}</td></tr>`;
       });
       sHtml += "</tbody></table>";
       document.getElementById("qaSessionsWrap").innerHTML = qaFilteredSessions.length ? sHtml : "<div style='color:#64748b;font-size:13px;'>لا توجد محاضرات مطابقة للاختيار الحالي.</div>";
@@ -735,6 +948,86 @@
       });
       rHtml += "</tbody></table>";
       document.getElementById("qaRecordsWrap").innerHTML = qaFilteredRecords.length ? rHtml : "<div style='color:#64748b;font-size:13px;'>لا توجد سجلات حضور مطابقة للاختيار الحالي.</div>";
+    }
+
+    function computeQualityStudentRates(major, level, matchingSessionCodes) {
+      const relevantStudents = qaAllStudents.filter(st => {
+        return (!major || String(st.major || "").toUpperCase() === major.toUpperCase()) &&
+               (!level || String(st.level || "").toUpperCase() === level.toUpperCase());
+      });
+
+      const studentAttendedCodes = {};
+      qaFilteredRecords.forEach(r => {
+        const sId = String(r.studentId || "").trim();
+        const code = String(r.shortCode || "").trim().toUpperCase();
+        if (!sId || !code || !matchingSessionCodes.has(code)) return;
+        if (!studentAttendedCodes[sId]) studentAttendedCodes[sId] = new Set();
+        studentAttendedCodes[sId].add(code);
+      });
+
+      const totalSessionsCount = matchingSessionCodes.size;
+      let rateSum = 0;
+      let alertCount = 0;
+
+      qaComputedRates = relevantStudents.map(st => {
+        const codeSet = studentAttendedCodes[st.studentId] || new Set();
+        const attended = codeSet.size;
+        const rate = totalSessionsCount > 0 ? Math.round((attended / totalSessionsCount) * 100) : 0;
+        let statusKey = "ok";
+        let statusLabel = "منتظم";
+        if (rate < 75) {
+          statusKey = "danger";
+          statusLabel = "تنبيه غياب";
+          alertCount++;
+        } else if (rate < 85) {
+          statusKey = "warn";
+          statusLabel = "متوسط";
+        }
+        rateSum += rate;
+        return {
+          studentId: st.studentId,
+          studentName: st.studentName,
+          major: st.major,
+          level: st.level,
+          totalSessions: totalSessionsCount,
+          attended: attended,
+          rate: rate,
+          statusKey: statusKey,
+          statusLabel: statusLabel
+        };
+      });
+
+      const avgRate = relevantStudents.length > 0 ? Math.round(rateSum / relevantStudents.length) : 0;
+      document.getElementById("qaAvgRate").textContent = avgRate + "%";
+      document.getElementById("qaAlertCount").textContent = alertCount;
+    }
+
+    function renderStudentRatesTable() {
+      const statusFilter = document.getElementById("qaFilterStatus").value;
+      qaDisplayedRates = qaComputedRates.filter(item => !statusFilter || item.statusKey === statusFilter);
+
+      if (!qaDisplayedRates.length) {
+        document.getElementById("qaRatesWrap").innerHTML = "<div style='color:#64748b;font-size:13px;'>لا توجد بيانات طلاب مطابقة للفلتر أو الحالة المحددة.</div>";
+        return;
+      }
+
+      let html = "<table><thead><tr><th>#</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>التخصص</th><th>الفصل</th><th>المحاضرات</th><th>الحضور</th><th>النسبة</th><th>الحالة</th></tr></thead><tbody>";
+      qaDisplayedRates.forEach((item, idx) => {
+        const cls = item.statusKey === "danger" ? "badge-danger" : (item.statusKey === "warn" ? "badge-warn" : "badge-ok");
+        html += `<tr>
+          <td>${idx + 1}</td>
+          <td>${item.studentId}</td>
+          <td>${item.studentName}</td>
+          <td>${item.major}</td>
+          <td>${item.level}</td>
+          <td>${item.totalSessions}</td>
+          <td>${item.attended}</td>
+          <td><strong>${item.rate}%</strong></td>
+          <td><span class="${cls}">${item.statusLabel}</span></td>
+        </tr>`;
+      });
+      html += "</tbody></table>";
+      document.getElementById("qaRatesWrap").innerHTML = html;
     }
 
     function exportQualityCSV() {
@@ -749,35 +1042,74 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "تقرير_الجودة_للحضور_" + new Date().toISOString().slice(0, 10) + ".csv";
+      a.download = "سجلات_الجودة_للحضور_" + new Date().toISOString().slice(0, 10) + ".csv";
       a.click();
       URL.revokeObjectURL(url);
-      showMsg("qualityMsg", "ok", "تم تحميل ملف البيانات (Excel / CSV) بنجاح.");
+      showMsg("qualityMsg", "ok", "تم تحميل ملف السجلات (CSV) بنجاح.");
+    }
+
+    function exportQualityRatesCSV() {
+      if (!qaDisplayedRates.length) return showMsg("qualityMsg", "err", "لا توجد نسب طلاب لتصديرها.");
+      const headers = ["الرقم الجامعي", "اسم الطالب", "التخصص", "الفصل", "المحاضرات", "الحضور", "النسبة (%)", "الحالة"];
+      const lines = [headers.join(",")];
+      qaDisplayedRates.forEach(item => {
+        const row = [item.studentId, item.studentName, item.major, item.level, item.totalSessions, item.attended, item.rate + "%", item.statusLabel]
+          .map(v => `"${String(v || "").replace(/"/g, '""')}"`);
+        lines.push(row.join(","));
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "نسب_حضور_الطلاب_" + new Date().toISOString().slice(0, 10) + ".csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showMsg("qualityMsg", "ok", "تم تحميل ملف نسب الطلاب (CSV) بنجاح.");
     }
 
     function exportQualityPDF() {
-      if (!qaFilteredRecords.length) return showMsg("qualityMsg", "err", "لا توجد سجلات لطباعتها.");
+      if (!qaFilteredRecords.length && !qaDisplayedRates.length) {
+        return showMsg("qualityMsg", "err", "لا توجد بيانات لطباعتها.");
+      }
       const major = document.getElementById("qaFilterMajor").value || "كل التخصصات";
       const level = document.getElementById("qaFilterLevel").value || "كل الصفوف";
       const course = document.getElementById("qaFilterCourse").value || "كل المواد";
+      const room = document.getElementById("qaFilterRoom").value || "كل القاعات والمعامل";
       const today = new Date().toLocaleDateString("ar-EG");
 
       const metaHtml = `
         <div><strong>التخصص:</strong> ${major}</div>
         <div><strong>الصف/الفصل:</strong> ${level}</div>
         <div><strong>المادة:</strong> ${course}</div>
-        <div><strong>إجمالي السجلات:</strong> ${qaFilteredRecords.length}</div>
+        <div><strong>القاعة/المعمل:</strong> ${room}</div>
+        <div><strong>المحاضرات:</strong> ${qaFilteredSessions.length} | <strong>السجلات:</strong> ${qaFilteredRecords.length}</div>
         <div><strong>تاريخ التقرير:</strong> ${today}</div>
       `;
-      let rows = qaFilteredRecords.map((r, i) => `<tr><td>${i + 1}</td><td>${r.shortCode || ""}</td><td>${r.courseName || ""}</td><td>${r.studentId || ""}</td><td>${r.studentName || ""}</td><td>${r.timestamp || ""}</td></tr>`).join("");
-      const tableHtml = `<table><thead><tr><th>م</th><th>رمز الجلسة</th><th>المادة</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>الوقت</th></tr></thead><tbody>${rows}</tbody></table>`;
+
+      const rateRows = qaDisplayedRates.map((item, i) =>
+        `<tr><td>${i + 1}</td><td>${item.studentId}</td><td>${item.studentName}</td><td>${item.attended} / ${item.totalSessions}</td><td>${item.rate}%</td><td>${item.statusLabel}</td></tr>`
+      ).join("");
+
+      const recRows = qaFilteredRecords.map((r, i) =>
+        `<tr><td>${i + 1}</td><td>${r.shortCode || ""}</td><td>${r.courseName || ""}</td><td>${r.studentId || ""}</td><td>${r.studentName || ""}</td><td>${r.timestamp || ""}</td></tr>`
+      ).join("");
+
+      const tableHtml = `
+        <h4>نسب حضور الطلاب</h4>
+        <table><thead><tr><th>م</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>الحضور</th><th>النسبة</th><th>الحالة</th></tr></thead><tbody>${rateRows || "<tr><td colspan='6'>لا توجد بيانات</td></tr>"}</tbody></table>
+        <h4>سجل الحضور التفصيلي</h4>
+        <table><thead><tr><th>م</th><th>رمز الجلسة</th><th>المادة</th><th>الرقم الجامعي</th><th>اسم الطالب</th><th>الوقت</th></tr></thead><tbody>${recRows || "<tr><td colspan='6'>لا توجد سجلات</td></tr>"}</tbody></table>
+      `;
       openPrintWindow("تقرير مكتب الجودة - " + major, metaHtml, tableHtml);
     }
 
     function logoutQuality() {
       qaToken = "";
+      qaAllStudents = [];
       qaAllSessions = [];
       qaAllRecords = [];
+      qaComputedRates = [];
+      qaDisplayedRates = [];
       document.getElementById("qualityPassInput").value = "";
       document.getElementById("qualityDashboard").classList.add("hidden");
       document.getElementById("qualityLoginBox").classList.remove("hidden");
